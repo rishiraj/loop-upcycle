@@ -1,0 +1,948 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Loop Studio · loop-upcycle</title>
+    <script async src="https://cdn.tailwindcss.com/3.4.17"></script>
+    <script async src="https://cdn.jsdelivr.net/npm/chart.js@4.4.9/dist/chart.umd.min.js"></script>
+    <style>
+      :root {
+        color-scheme: dark;
+        --bg: #0c0e12;
+        --panel: #14171d;
+        --text: #edf1f5;
+        --muted: #a0a9bd;
+        --line: #2a303b;
+        --green: #95efbe;
+        --mono: ui-monospace, SFMono-Regular, Consolas, monospace;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        background: var(--bg);
+        color: var(--text);
+        font:
+          14px/1.45 system-ui,
+          sans-serif;
+        margin: 0;
+      }
+      header {
+        border-bottom: 1px solid var(--line);
+        background: #101217;
+      }
+      header > div,
+      main {
+        max-width: 1340px;
+        padding: 0 32px;
+        margin: auto;
+      }
+      header > div,
+      .row,
+      nav,
+      .legend {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+      }
+      header > div {
+        height: 68px;
+      }
+      nav {
+        justify-content: flex-start;
+      }
+      strong,
+      h1,
+      h2,
+      h3,
+      p {
+        margin: 0;
+      }
+      h1 {
+        font-size: 20px;
+        font-weight: 650;
+        letter-spacing: -0.8px;
+      }
+      h2 {
+        font-size: 15px;
+        font-weight: 620;
+        letter-spacing: -0.25px;
+      }
+      h3,
+      .eyebrow,
+      .stat label,
+      .caption {
+        font: 11px var(--mono);
+        text-transform: uppercase;
+        letter-spacing: 1px;
+        color: var(--muted);
+      }
+      .logo {
+        color: var(--green);
+        width: 36px;
+      }
+      small,
+      .note,
+      .meta {
+        color: var(--muted);
+        font-size: 12px;
+      }
+      .meta,
+      output,
+      code,
+      pre,
+      .badge {
+        font-family: var(--mono);
+      }
+      .badge,
+      .tag {
+        background: #20242e;
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        font-size: 12px;
+        padding: 4px 8px;
+      }
+      #model {
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        max-width: 45vw;
+      }
+      #model:before {
+        content: "●";
+        color: var(--green);
+        margin-right: 9px;
+      }
+      a {
+        color: var(--muted);
+        text-decoration: none;
+      }
+      a:hover,
+      output,
+      .green {
+        color: var(--green);
+      }
+      main {
+        padding-top: 22px;
+        padding-bottom: 42px;
+      }
+      .deck {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        overflow: hidden;
+        background: linear-gradient(115deg, #191e25, #13161b);
+      }
+      .stat {
+        padding: 15px 22px;
+        min-width: 0;
+      }
+      .stat + .stat {
+        border-left: 1px solid var(--line);
+      }
+      .stat b {
+        font-size: 24px;
+        letter-spacing: -0.8px;
+        font-weight: 540;
+        font-variant-numeric: tabular-nums;
+        display: block;
+        margin-top: 3px;
+      }
+      .workspace {
+        display: grid;
+        grid-template-columns: 278px minmax(0, 1fr);
+        gap: 16px;
+        margin-top: 16px;
+        align-items: start;
+      }
+      .panel {
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        padding: 19px;
+        min-width: 0;
+      }
+      .sidebar {
+        display: flex;
+        flex-direction: column;
+        gap: 20px;
+      }
+      #layout {
+        background-image: radial-gradient(#313843 0.9px, transparent 0.9px);
+        background-size: 12px 12px;
+        background-color: #101318;
+        border-radius: 9px;
+        border: 1px solid var(--line);
+        padding: 13px;
+      }
+      #layout svg {
+        width: 100%;
+        display: block;
+      }
+      #layout text {
+        font: 12px var(--mono);
+        fill: var(--text);
+      }
+      label {
+        font-weight: 500;
+        font-size: 13px;
+      }
+      select,
+      textarea,
+      input,
+      button {
+        font: inherit;
+        color: inherit;
+      }
+      select,
+      textarea {
+        width: 100%;
+        background: #0d1015;
+        border: 1px solid #353b49;
+        padding: 10px;
+        border-radius: 8px;
+        display: block;
+      }
+      select {
+        margin-top: 7px;
+        font-size: 13px;
+      }
+      textarea {
+        resize: vertical;
+        min-height: 68px;
+        font-size: 14px;
+        line-height: 1.5;
+        margin: 14px 0 10px;
+      }
+      input[type="range"] {
+        width: 100%;
+        accent-color: var(--green);
+        margin: 12px 0 0;
+        cursor: pointer;
+      }
+      button {
+        border: 1px solid #353d4c;
+        background: #1b2029;
+        padding: 6px 12px;
+        border-radius: 7px;
+        cursor: pointer;
+      }
+      button:hover {
+        border-color: #8cdcb1;
+      }
+      button:focus-visible,
+      textarea:focus-visible,
+      select:focus-visible {
+        outline: 2px solid var(--green);
+        outline-offset: 3px;
+      }
+      button:disabled {
+        opacity: 0.55;
+        cursor: progress;
+      }
+      #run {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        background: var(--green);
+        color: #0a2a1b;
+        font-weight: 660;
+        padding: 9px 15px;
+        border: none;
+      }
+      .presets button {
+        font-size: 12px;
+        color: #c5cddd;
+      }
+      .presets {
+        display: flex;
+        gap: 6px;
+      }
+      .line {
+        height: 1px;
+        background: var(--line);
+      }
+      .pair {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 14px;
+        margin-top: 16px;
+      }
+      .side {
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        background: #101319;
+        overflow: hidden;
+      }
+      .side .row {
+        padding: 11px 13px;
+        border-bottom: 1px solid var(--line);
+      }
+      .side .meta {
+        padding: 10px 13px;
+        font-size: 11px;
+        display: block;
+      }
+      .side pre {
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+        max-height: 175px;
+        overflow: auto;
+        font-size: 14px;
+        padding: 15px;
+        min-height: 76px;
+        margin: 0;
+      }
+      #right {
+        border-color: #315347;
+        background: #101b19;
+      }
+      #right .row {
+        border-color: #273f37;
+      }
+      #heat {
+        padding: 16px 0;
+        display: flex;
+        gap: 4px;
+        flex-wrap: wrap;
+        min-height: 64px;
+        align-items: center;
+      }
+      .token {
+        font: 14px var(--mono);
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+        min-width: 24px;
+        padding: 5px 6px;
+        border-radius: 5px;
+        background: color-mix(in srgb, var(--token) 16%, transparent);
+        color: var(--token);
+        border-color: transparent;
+      }
+      .token[aria-pressed="true"] {
+        border-color: var(--token);
+        box-shadow: 0 0 0 2px #ffffff18;
+      }
+      .legend {
+        font: 11px var(--mono);
+        gap: 10px;
+        flex-wrap: wrap;
+      }
+      .legend i {
+        display: inline-block;
+        height: 8px;
+        width: 8px;
+        background: var(--token);
+        border-radius: 2px;
+        margin-right: 5px;
+      }
+      [data-r="1"] {
+        --token: #76bbff;
+      }
+      [data-r="2"] {
+        --token: #fac777;
+      }
+      [data-r="3"] {
+        --token: #ff748c;
+      }
+      .chart {
+        height: 188px;
+        position: relative;
+        margin: 15px auto 5px;
+      }
+      .chart svg {
+        width: 100%;
+        height: 100%;
+      }
+      #prob {
+        display: flex;
+        gap: 13px;
+        overflow-x: auto;
+        margin: 16px 0 8px;
+      }
+      .col {
+        flex: 1;
+        min-width: 94px;
+      }
+      .col h3 {
+        margin-bottom: 8px;
+      }
+      .bar {
+        position: relative;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 4px 3px;
+        font: 11px var(--mono);
+        gap: 3px;
+      }
+      .bar i {
+        background: #7ee5b524;
+        position: absolute;
+        inset: 1px auto 1px 0;
+        border-radius: 3px;
+      }
+      .bar span:first-of-type {
+        max-width: 70px;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+        overflow: hidden;
+      }
+      #notice {
+        color: #fac777;
+        font-size: 12px;
+        margin-bottom: 12px;
+      }
+      #status {
+        font: 12px var(--mono);
+        color: var(--muted);
+      }
+      #inspectTitle {
+        max-width: 45%;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      #adaptive {
+        margin-top: 16px;
+      }
+      @media (max-width: 950px) {
+        .workspace {
+          grid-template-columns: 230px minmax(0, 1fr);
+        }
+        .pair.detail {
+          grid-template-columns: 1fr;
+        }
+        .panel {
+          padding: 14px;
+        }
+        header > div,
+        main {
+          padding-left: 15px;
+          padding-right: 15px;
+        }
+        .row {
+          flex-wrap: wrap;
+        }
+      }
+      @media (max-width: 750px) {
+        .workspace {
+          grid-template-columns: 1fr;
+        }
+        .sidebar {
+          display: grid;
+          grid-template-columns: 1fr 1fr;
+          gap: 14px;
+        }
+        .sidebar > * {
+          min-width: 0;
+        }
+        .sidebar h2,
+        .sidebar .note,
+        .sidebar .line {
+          grid-column: 1/-1;
+        }
+        #layout,
+        header small,
+        header a {
+          display: none;
+        }
+        .deck {
+          grid-template-columns: 1fr 1fr;
+        }
+        .stat {
+          padding: 10px 14px;
+        }
+        .stat b {
+          font-size: 21px;
+        }
+        .stat:nth-child(3) {
+          border: 0;
+        }
+        .pair {
+          gap: 7px;
+        }
+        .side .row,
+        .side .meta,
+        .side pre {
+          padding: 9px;
+        }
+        .row {
+          gap: 7px;
+        }
+        .panel {
+          padding: 13px;
+        }
+        .presets button {
+          padding: 5px 7px;
+        }
+        #run {
+          padding: 8px 10px;
+        }
+        h1 {
+          font-size: 18px;
+        }
+        .legend {
+          gap: 6px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div>
+        <nav>
+          <svg
+            viewBox="0 0 40 40"
+            class="logo"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="3.2"
+            stroke-linecap="round"
+          >
+            <path d="M19 11H13a9 9 0 0 0 0 18h14a9 9 0 0 0 0-18h-2M14 5l6 6-6 6M26 23l-6 6 6 6" />
+          </svg>
+          <h1>Loop Studio</h1>
+          <small class="meta">/ loop-upcycle</small>
+        </nav>
+        <nav><span id="model" class="badge">Connecting</span><a href="/docs">API ↗</a></nav>
+      </div>
+    </header>
+    <main>
+      <div id="notice" role="status"></div>
+      <div class="deck">
+        <div class="stat"><label>Stored layers</label><b id="stored">–</b></div>
+        <div class="stat"><label>Effective layers</label><b class="green" id="effective">–</b></div>
+        <div class="stat" title="Parameter footprint, excluding KV and activations">
+          <label>Stored VRAM · GB</label><b id="vram">–</b>
+        </div>
+        <div class="stat" title="Layer-count estimate, before early exit">
+          <label>FLOPs multiplier</label><b id="flops">–</b>
+        </div>
+      </div>
+      <div class="workspace">
+        <aside class="panel sidebar">
+          <h2>Control deck</h2>
+          <div id="layout">
+            <svg viewBox="0 0 210 130">
+              <g stroke="#586578" fill="none">
+                <path d="M81 32v11m0 40v13" />
+                <path d="M77 39l4 4 4-4M77 92l4 4 4-4" />
+              </g>
+              <g fill="#222733" stroke="#454d5e">
+                <rect x="12" y="3" width="138" height="29" rx="6" />
+                <rect x="12" y="97" width="138" height="29" rx="6" />
+              </g>
+              <rect x="12" y="45" width="138" height="37" rx="6" stroke="#77d9a7" fill="#17362b" />
+              <path
+                d="M150 73h19q11 0 11-10t-11-10h-16m5-5-5 5 5 5"
+                fill="none"
+                stroke="#95efbe"
+                stroke-width="1.6"
+              />
+              <g text-anchor="middle">
+                <text x="81" y="22" id="pre">Prelude</text>
+                <text x="81" y="68" id="core">Core</text>
+                <text x="81" y="116" id="coda">Coda</text>
+                <text x="177" y="40" id="repeat">3×</text>
+              </g>
+            </svg>
+          </div>
+          <div>
+            <div class="row"><label for="depth">Loop depth</label><output id="depthOut">3×</output></div>
+            <input id="depth" type="range" min="1" max="4" step="1" value="3" />
+            <div class="row meta"><span>1×</span><span>2×</span><span>3×</span><span>4×</span></div>
+          </div>
+          <div>
+            <label for="bridge">Bridge strategy</label
+            ><select id="bridge">
+              <option value="prelude_anchor">Prelude anchor</option>
+              <option value="block_attnres_lowrank">Block AttnRes</option>
+              <option value="per_token_update_gate">Per-token update</option>
+            </select>
+          </div>
+          <div>
+            <label for="policy">KV cache policy</label
+            ><select id="policy">
+              <option value="per_loop_full">Full per loop</option>
+              <option value="hybrid_shared_window">Shared + local window</option>
+              <option value="last_loop_only">Last loop only</option>
+              <option value="token_selective">Token selective</option>
+            </select>
+          </div>
+          <div>
+            <div class="row"><label for="exit">Early exit · δ</label><output id="exitOut">Off</output></div>
+            <input id="exit" type="range" min="0" max="2" value="0" step="0.005" /><small
+              >Stop when relative change falls below δ.</small
+            >
+          </div>
+          <div>
+            <div class="row"><label for="length">Output tokens</label><output id="lengthOut">24</output></div>
+            <input id="length" type="range" min="1" max="128" step="1" value="24" />
+          </div>
+          <div class="line"></div>
+          <p class="note" id="foot">
+            Parameter memory excludes activations and cache. The FLOPs estimate uses layer counts.
+          </p>
+        </aside>
+        <section style="min-width: 0">
+          <div class="panel">
+            <div class="row">
+              <h2>Inference arena</h2>
+              <div id="status" role="status" aria-live="polite">Ready</div>
+            </div>
+            <textarea id="prompt" aria-label="Prompt" rows="2">
+A train travels 90 km in 1.5 hours, then 60 km in 1 hour. What is its average speed?</textarea>
+            <div class="row">
+              <div class="presets">
+                <button data-p="0">Math</button><button data-p="1">Logic</button
+                ><button data-p="2">Code</button>
+              </div>
+              <button id="run" disabled>
+                <svg width="12" height="14" viewBox="0 0 12 14">
+                  <path d="M1 1v12l10-6z" fill="currentColor" /></svg
+                >Run comparison
+              </button>
+            </div>
+            <div class="pair">
+              <div class="side">
+                <div class="row">
+                  <h2>Baseline</h2>
+                  <span class="badge">1×</span>
+                </div>
+                <pre id="baseline">Awaiting prompt</pre>
+                <span class="meta" id="baselineMeta">One pass</span>
+              </div>
+              <div class="side" id="right">
+                <div class="row">
+                  <h2 class="green">Looped</h2>
+                  <span id="requested" class="badge green">3×</span>
+                </div>
+                <pre id="looped">Awaiting prompt</pre>
+                <span class="meta" id="loopedMeta">Shared weights</span>
+              </div>
+            </div>
+          </div>
+          <div class="panel" id="adaptive">
+            <div class="row">
+              <h2>Adaptive token depth</h2>
+              <div class="legend">
+                <span data-r="1"><i></i>1 pass</span><span data-r="2"><i></i>2 passes</span
+                ><span data-r="3"><i></i>3+ passes</span>
+              </div>
+            </div>
+            <div id="heat"><small>Run a comparison to inspect each generated token.</small></div>
+            <div class="row">
+              <small id="heatHint">Color shows the passes used to predict each token.</small
+              ><span class="meta" id="mean"></span>
+            </div>
+          </div>
+          <div class="pair detail">
+            <div class="panel">
+              <div class="row">
+                <h2>Token inspector</h2>
+                <code id="inspectTitle" class="green">Top 5</code>
+              </div>
+              <div id="prob"><small>Select a token to see candidate probabilities by pass.</small></div>
+              <p class="note">Intermediate passes use a logit lens. The final pass uses the full coda.</p>
+            </div>
+            <div class="panel">
+              <div class="row">
+                <h2>Latent convergence</h2>
+                <span class="meta">‖Δh‖₂</span>
+              </div>
+              <div class="chart" id="plot"><small>Step sizes will appear here.</small></div>
+              <p class="note" id="caption">Lower values indicate smaller hidden-state changes.</p>
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+    <script>
+      "use strict";
+      const $ = (id) => document.getElementById(id),
+        set = (id, t) => ($(id).textContent = t);
+      const prompts = [
+        $("prompt").value,
+        "If all ravens are birds and no birds are mammals, can a raven be a mammal? Explain.",
+        "Fix the off-by-one error in Python.\ndef first_n(xs, n): return xs[:n+1]",
+      ];
+      document.querySelectorAll("[data-p]").forEach(
+        (b) =>
+          (b.onclick = () => {
+            $("prompt").value = prompts[+b.dataset.p];
+          }),
+      );
+      let info,
+        chart,
+        tokens = [],
+        selected = -1,
+        follow = true;
+      function refresh() {
+        const r = +$("depth").value,
+          threshold = +$("exit").value;
+        set("depthOut", r + "×");
+        set("repeat", r + "×");
+        set("requested", r + "×");
+        set("exitOut", threshold ? threshold.toFixed(3) : "Off");
+        set("lengthOut", $("length").value);
+        if (!info) return;
+        const d = info.prelude + r * info.core + info.coda;
+        set("effective", d);
+        set("flops", (d / info.stored_layers).toFixed(2) + "×");
+        let notes = [];
+        if (info.tiny)
+          notes.push(
+            "Offline demo · Random Llama weights produce arbitrary text. Use these runs to inspect execution.",
+          );
+        if (info.bridge_type !== $("bridge").value)
+          notes.push("This bridge is freshly initialized. Memory shows the loaded checkpoint.");
+        set("notice", notes.join(" "));
+        if (tokens.length) set("status", "Settings changed · rerun");
+      }
+      document.querySelectorAll("input,select").forEach((el) => (el.oninput = refresh));
+      function node(tag, text, cls) {
+        const n = document.createElement(tag);
+        if (text !== undefined) n.textContent = text;
+        if (cls) n.className = cls;
+        return n;
+      }
+      function label(t) {
+        return t.replaceAll(" ", "·").replaceAll("\n", "↵").replaceAll("\t", "⇥") || "∅";
+      }
+      function plot(values) {
+        const labels = values.map((_, i) => "Pass " + (i + 1));
+        if (window.Chart) {
+          if (!chart) {
+            const canvas = node("canvas");
+            $("plot").replaceChildren(canvas);
+            chart = new Chart(canvas, {
+              type: "line",
+              data: {
+                labels,
+                datasets: [
+                  {
+                    data: values,
+                    borderColor: "#95efbe",
+                    pointRadius: 4,
+                    pointBackgroundColor: "#95efbe",
+                    backgroundColor: "#95efbe12",
+                    fill: true,
+                    borderWidth: 2,
+                  },
+                ],
+              },
+              options: {
+                maintainAspectRatio: false,
+                animation: false,
+                plugins: { legend: { display: false } },
+                scales: {
+                  x: { grid: { display: false }, ticks: { color: "#a0a9bd" } },
+                  y: { beginAtZero: true, grid: { color: "#2a303b" }, ticks: { color: "#a0a9bd" } },
+                },
+              },
+            });
+          } else {
+            chart.data.labels = labels;
+            chart.data.datasets[0].data = values;
+            chart.update("none");
+          }
+        } else {
+          const ns = "http://www.w3.org/2000/svg",
+            svg = document.createElementNS(ns, "svg");
+          svg.setAttribute("viewBox", "0 0 340 180");
+          function add(tag, attrs, text) {
+            const n = document.createElementNS(ns, tag);
+            for (const k in attrs) n.setAttribute(k, attrs[k]);
+            if (text) n.textContent = text;
+            svg.append(n);
+          }
+          const points = values.map((v, i) => [
+            values.length === 1 ? 170 : 40 + (i * 260) / (values.length - 1),
+            140 - (v / Math.max(...values, 0.00001)) * 103,
+          ]);
+          add("path", { d: "M20 140H320", stroke: "#424859" });
+          add("polyline", { points: points.join(" "), stroke: "#95efbe", "stroke-width": 2, fill: "none" });
+          points.forEach(([x, y], i) => {
+            add("circle", { cx: x, cy: y, r: 4, fill: "#95efbe" });
+            for (const [a, t] of [
+              [y - 14, values[i].toPrecision(3)],
+              [166, labels[i]],
+            ])
+              add("text", { x, y: a, "text-anchor": "middle", fill: "#b8c5d8", "font-size": 12 }, t);
+          });
+          $("plot").replaceChildren(svg);
+        }
+      }
+      function inspect(index) {
+        selected = index;
+        const t = tokens[index];
+        [...$("heat").children].forEach((el, j) => el.setAttribute("aria-pressed", j === index));
+        set("inspectTitle", "#" + (index + 1) + " " + label(t.token));
+        $("prob").replaceChildren();
+        t.candidates.forEach((group, i) => {
+          const col = node("div", undefined, "col");
+          col.append(node("h3", "Pass " + (i + 1)));
+          group.forEach((c) => {
+            const row = node("div", undefined, "bar"),
+              bar = node("i");
+            bar.style.width = (100 * c.probability) / group[0].probability + "%";
+            row.title = "Token " + c.token_id + " · " + c.token;
+            row.append(
+              bar,
+              node("span", label(c.token)),
+              node("span", (100 * c.probability).toFixed(2) + "%"),
+            );
+            col.append(row);
+          });
+          $("prob").append(col);
+        });
+        plot(t.step_deltas);
+        set(
+          "caption",
+          "Token " +
+            (index + 1) +
+            " · " +
+            t.step_deltas.map((v) => v.toPrecision(3)).join(" → ") +
+            "  ·  H = " +
+            t.loop_entropies.at(-1).toFixed(3) +
+            " nats",
+        );
+      }
+      function append(t) {
+        const i = tokens.push(t) - 1,
+          b = node("button", label(t.token), "token");
+        b.dataset.r = Math.min(3, t.exit_loop);
+        b.title = "Token " + (i + 1) + " · " + t.exit_loop + " passes";
+        b.onclick = () => {
+          follow = false;
+          inspect(i);
+        };
+        $("heat").append(b);
+        if (follow) inspect(i);
+        set(
+          "mean",
+          (tokens.reduce((a, b) => a + b.exit_loop, 0) / tokens.length).toFixed(2) + " mean passes",
+        );
+      }
+      function eventData(e) {
+        const side = e.side;
+        if (e.result) {
+          const r = e.result;
+          set(side, r.text || "∅");
+          set(
+            side + "Meta",
+            r.latency_ms.toFixed(0) +
+              " ms · " +
+              (r.kv_bytes / 1024).toFixed(1) +
+              " KiB KV · " +
+              (r.peak_memory_bytes / 1048576).toFixed(0) +
+              " MiB peak",
+          );
+        } else {
+          $(side).append(document.createTextNode(e.delta));
+          if (side === "looped" && e.token) append(e.token);
+        }
+        set("status", side === "baseline" ? "Running baseline…" : "Running looped…");
+      }
+      async function run() {
+        if (!$("prompt").value.trim()) return set("status", "Enter a prompt");
+        const params = {
+          prompt: $("prompt").value,
+          stream: true,
+          max_tokens: +$("length").value,
+          loop_depth: +$("depth").value,
+          loop_config: {
+            bridge_type: $("bridge").value,
+            kv_policy: $("policy").value,
+            early_exit_threshold: +$("exit").value,
+            exit_criterion: "latent_convergence",
+          },
+        };
+        const controls = document.querySelectorAll("input,select,#run,.presets button,textarea");
+        controls.forEach((el) => (el.disabled = true));
+        follow = true;
+        tokens = [];
+        selected = -1;
+        for (const id of [
+          "baseline",
+          "looped",
+          "baselineMeta",
+          "loopedMeta",
+          "mean",
+          "heat",
+          "prob",
+          "caption",
+        ])
+          set(id, "");
+        if (chart) {
+          chart.destroy();
+          chart = null;
+        }
+        set("plot", "");
+        set("inspectTitle", "Top 5");
+        set("status", "Starting…");
+        try {
+          const result = await fetch("/api/compare", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(params),
+          });
+          if (!result.ok) throw new Error(JSON.stringify((await result.json()).detail));
+          const reader = result.body.getReader(),
+            decoder = new TextDecoder();
+          let buffer = "",
+            done = false;
+          while (true) {
+            const chunk = await reader.read();
+            if (chunk.done) break;
+            buffer += decoder.decode(chunk.value, { stream: true });
+            const lines = buffer.split("\n");
+            buffer = lines.pop();
+            for (const line of lines) {
+              if (!line.startsWith("data: ")) continue;
+              const raw = line.slice(6).trim();
+              if (raw === "[DONE]") {
+                done = true;
+                break;
+              }
+              eventData(JSON.parse(raw));
+            }
+          }
+          if (!done) throw new Error("Stream ended early");
+          set("status", "Complete · " + tokens.length + " tokens");
+          set("heatHint", "Select any token to inspect its prediction.");
+        } catch (e) {
+          set("status", e.message);
+        } finally {
+          controls.forEach((el) => (el.disabled = false));
+        }
+      }
+      $("run").onclick = run;
+      fetch("/api/model-info")
+        .then((res) => res.json())
+        .then((data) => {
+          info = data;
+          set("model", info.model + " · " + info.device);
+          set("stored", info.stored_layers);
+          set("vram", (info.stored_bytes / 1e9).toFixed(info.stored_bytes < 1e7 ? 5 : 2));
+          for (const k of ["pre", "core", "coda"])
+            set(
+              k,
+              (k === "pre" ? "Prelude" : k === "core" ? "Core" : "Coda") +
+                " · " +
+                info[k === "pre" ? "prelude" : k],
+            );
+          $("depth").value = Math.min(4, info.num_loops);
+          $("policy").value = info.kv_policy;
+          $("bridge").value = info.bridge_type;
+          refresh();
+          $("run").disabled = false;
+        })
+        .catch((e) => set("status", "Model unavailable · " + e.message));
+    </script>
+  </body>
+</html>
