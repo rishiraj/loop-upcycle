@@ -347,4 +347,4 @@ The tested Python 3.12 environment used PyTorch 2.8.0 CPU. The version matrix co
 
 ## License
 
-[Apache License 2.0](LICENSE). Pretrained checkpoints, datasets and redistributed adapters remain subject to their respective terms. This repository contains no model weights.
+[MIT + NO CLAUDE License (MITNC-1.0)](LICENSE). Pretrained checkpoints, datasets and redistributed adapters remain subject to their respective terms. This repository contains no model weights.
