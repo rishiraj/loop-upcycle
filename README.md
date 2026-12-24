@@ -4,7 +4,7 @@
 
 A 30-layer checkpoint with a 16-layer core runs through **62 layer applications** at three passes. All three passes reference the same 16 sets of weights. Extra passes cost compute, and the KV policy determines how much additional history the model stores.
 
-[Quickstart](#quickstart) · [Architecture](#where-the-loops-go) · [Training](#train-the-bridge) · [Studio](#hackathon-walkthrough) · [HTTP API](#http-api) · [Measurements](#measurements) · [Compatibility](#compatibility)
+[Quickstart](#quickstart) · [Architecture](#where-the-loops-go) · [Training](#train-the-bridge) · [Studio](#hackathon-walkthrough) · [HTTP API](#http-api) · [GSM8K on T4](#gsm8k-on-t4) · [Measurements](#measurements) · [Compatibility](#compatibility)
 
 ## Quickstart
 
@@ -258,6 +258,14 @@ curl -sS http://127.0.0.1:8000/api/compare \
 Each comparison reports wall time, time to first token, peak memory, retained KV bytes, output text and predictions. These end-to-end measurements include telemetry and formatting. Comparisons run sequentially to isolate each cache and memory reading.
 
 **Deployment scope.** The default bind address is `127.0.0.1`. The service is a single-user, single-process server with serialized inference. It has no authentication, rate limiter or tenant separation. The latest trace can include generated text. Keep it local or add access controls and request limits before exposing it. Use one worker per resident model. `--max-context` limits combined input and output tokens, capped at the checkpoint's configured context length. Validate the model and adapter directories you load.
+
+## GSM8K on T4
+
+On 186 held-out GSM8K training questions, the same loop-trained Qwen3.5-0.8B checkpoint solved **67 questions at one pass and 67 at three passes**. Three passes fixed four answers and lost four. Total generation time rose from 381 to 713 seconds. Peak allocated memory for batches of up to four rose from 1.614 to 1.699 GiB. A separate one-pass LoRA solved 65 questions.
+
+This single-seed comparison found no clear accuracy gain from adding inference passes. The official test split was untouched. [Read the paired results, timing caveat and reproduction instructions](benchmarks/gsm8k-t4/README.md).
+
+Use [the pilot notebook](benchmarks/gsm8k-t4/01_pilot.ipynb) for training and [the confirmation notebook](benchmarks/gsm8k-t4/02_confirm.ipynb) for frozen evaluation. Both contain a text-only hybrid backend for Qwen3.5. The package CLI can inspect this architecture. Its recurrent state and notebook adapters require the notebook backend for execution.
 
 ## Measurements
 

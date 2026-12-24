@@ -1,10 +1,44 @@
 """Call native decoder layers through short-lived, parameter-sharing views."""
 
 import inspect
+import json
 from copy import copy
+from pathlib import Path
 
 import torch
 from torch import nn
+
+QWEN35_GUIDE = (
+    "Qwen3.5 hybrid execution uses the notebook in benchmarks/gsm8k-t4/. "
+    "The package decoder supports full or sliding attention, without recurrent state."
+)
+
+
+class HybridBackendRequired(ValueError):
+    """This checkpoint needs the notebook's separate recurrent state per pass."""
+
+
+def qwen35_config(name):
+    """Recognize the nested and text-only formats even on older Transformers."""
+    from transformers import PretrainedConfig
+
+    path = Path(name)
+    if path.is_dir() and not (path / "config.json").exists():
+        meta = path / "adapter.json"
+        if (
+            meta.is_file()
+            and json.loads(meta.read_text(encoding="utf-8")).get("backend") == "qwen3_5_hybrid_v1"
+        ):
+            raise HybridBackendRequired(QWEN35_GUIDE)
+        return None
+    try:
+        raw, _ = PretrainedConfig.get_config_dict(name)
+    except OSError:
+        # Let AutoModel resolve e.g. a remote adapter without a top-level config.
+        return None
+    if raw.get("model_type") in ("qwen3_5", "qwen3_5_text"):
+        return raw.get("text_config") or raw
+    return None
 
 
 def _view(module):
@@ -112,6 +146,11 @@ class LoopedDecoderLayerAdapter:
 
 class DecoderInspector:
     def __init__(self, model):
+        if getattr(getattr(model, "config", None), "model_type", None) in (
+            "qwen3_5",
+            "qwen3_5_text",
+        ):
+            raise HybridBackendRequired(QWEN35_GUIDE)
         body = getattr(model, "model", None)
         if not all(hasattr(body, n) for n in ("layers", "embed_tokens", "norm")) or not hasattr(
             model, "lm_head"
@@ -205,6 +244,8 @@ def load_backbone(name, device="auto", dtype="auto", tokenizer=True):
         from packaging.version import Version
         from transformers import __version__
 
+        if qwen35_config(name) is not None:
+            raise HybridBackendRequired(QWEN35_GUIDE)
         key = "dtype" if Version(__version__) >= Version("4.56") else "torch_dtype"
         model = AutoModelForCausalLM.from_pretrained(name, **{key: precision})
         tok = AutoTokenizer.from_pretrained(name) if tokenizer else None
@@ -212,8 +253,6 @@ def load_backbone(name, device="auto", dtype="auto", tokenizer=True):
 
 
 def load_model(name="tiny", device="auto", dtype="auto", bridge=None):
-    from pathlib import Path
-
     from .config import LoopedTransformerConfig
     from .wrapper import LoopedCausalLMWrapper
 

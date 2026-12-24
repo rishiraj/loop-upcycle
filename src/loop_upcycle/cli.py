@@ -1,5 +1,6 @@
 """Command-line entry points. Imports stay local to the selected subcommand."""
 
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Annotated
 
@@ -24,11 +25,22 @@ def _cpu_tiny(name):
         torch.set_num_threads(1)
 
 
+@contextmanager
+def _backend_errors():
+    from .adapters import HybridBackendRequired
+
+    try:
+        yield
+    except HybridBackendRequired as exc:
+        raise typer.BadParameter(str(exc)) from exc
+
+
 def _load(name, device, dtype, bridge=None):
     from .adapters import load_model
 
     _cpu_tiny(name)
-    return load_model(name, device, dtype, bridge)
+    with _backend_errors():
+        return load_model(name, device, dtype, bridge)
 
 
 @app.command("inspect")
@@ -36,11 +48,17 @@ def inspect_model(model_name_or_path: str, loops: int = 3, context: int = 4096, 
     """Inspect layer counts and projected KV usage without downloading weights."""
     from transformers import AutoConfig
 
+    from .adapters import QWEN35_GUIDE, qwen35_config
+
     name = model_name_or_path
     path = Path(name) / "loop_config.json"
     c = LoopedTransformerConfig.load(path) if path.is_file() else LoopedTransformerConfig()
     name = c.base_model_name_or_path or name
-    if name == "tiny":
+    with _backend_errors():
+        hybrid = None if name == "tiny" else qwen35_config(name)
+    if hybrid is not None:
+        layers, width, kind = hybrid["num_hidden_layers"], hybrid["hidden_size"], "qwen3_5_text"
+    elif name == "tiny":
         layers, width, kind = 4, 64, "llama"
     else:
         cfg = AutoConfig.from_pretrained(name)
@@ -52,6 +70,18 @@ def inspect_model(model_name_or_path: str, loops: int = 3, context: int = 4096, 
     effective = c.effective_depth(loops)
     console.print(f"{kind} · {layers} layers · width {width}")
     console.print(f"Prelude {a} / Core {b} / Coda {d} · Effective depth {effective} at {loops}×")
+    if hybrid is not None:
+        kinds = hybrid.get("layer_types")
+        if kinds and len(kinds) == layers:
+            visits = kinds[:a] + kinds[a : a + b] * loops + kinds[a + b :]
+            for key, label in (
+                ("linear_attention", "Gated DeltaNet"),
+                ("full_attention", "Full attention"),
+            ):
+                console.print(f"{label} · {kinds.count(key)} stored · {visits.count(key)} executed")
+        console.print(QWEN35_GUIDE)
+        console.print("Dense KV estimates omit recurrent and convolution state and are suppressed.")
+        return
     table = Table("KV policy", "Layer-token slots", "Savings vs full")
     full = context * effective
     for policy, n in zip(
@@ -91,7 +121,8 @@ def upcycle(
     from .wrapper import LoopedCausalLMWrapper
 
     _cpu_tiny(model_name_or_path)
-    base, _ = load_backbone(model_name_or_path, device, dtype, tokenizer=False)
+    with _backend_errors():
+        base, _ = load_backbone(model_name_or_path, device, dtype, tokenizer=False)
     total = len(base.model.layers)
     a = total // 4 if prelude is None else prelude
     end = a + core if core is not None else total - (total // 4 if coda is None else coda)
